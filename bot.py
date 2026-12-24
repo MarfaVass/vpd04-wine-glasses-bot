@@ -91,6 +91,15 @@ OCCASION_KEYBOARD = (
 )
 
 
+def welcome_text() -> str:
+    """Приветствие при старте: что за бот и зачем, а меню - кнопки ниже."""
+    return (
+        "👋 Я «Бокальчик» — бот сообщества «РазборExpert».\n\n"
+        "Выберу бокал под твоё любимое вино, подскажу, что налить по погоде,\n"
+        "и устрою маленький экзамен на знатока. Всё кнопками ниже 👇"
+    )
+
+
 def help_text() -> str:
     return (
         "👋 Полезно знать, где про бокалы и вино узнают ещё больше:\n\n"
@@ -146,8 +155,8 @@ def create_bot(token: str) -> Bot:
         await send(message, STARTER_SET_TEXT)
 
     @bot.on.message(text=START_TEXTS)
-    async def send_help(message: Message) -> None:
-        await send(message, help_text())
+    async def send_welcome(message: Message) -> None:
+        await message.answer(welcome_text(), keyboard=BASE_KEYBOARD)
 
     @bot.on.message(text=[CMD_CANCEL, "отмена", "стоп", "cancel"])
     async def cancel_dialog(message: Message) -> None:
@@ -161,7 +170,10 @@ def create_bot(token: str) -> Bot:
         dialog = dialogs.get(message.from_id)
 
         if dialog is None:
-            await send(message, f"Не понял команду. Вот, что я умею:\n\n{help_text()}")
+            await message.answer(
+                "Не понял команду. Все мои команды — на кнопках ниже 👇",
+                keyboard=BASE_KEYBOARD,
+            )
             return
 
         if dialog["flow"] == "wine":
