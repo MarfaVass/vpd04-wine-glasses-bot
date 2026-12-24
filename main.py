@@ -1,5 +1,5 @@
-# -*- coding: utf-8 -*-
-"""Точка входа бота «Бокалик»: python main.py.
+﻿# -*- coding: utf-8 -*-
+"""Точка входа бота «Бокальчик»: python main.py.
 
 Токен берётся из .env (VK_BOT_TOKEN); без токена запуск прекращается
 с понятной подсказкой. После старта бот ждёт сообщения через LongPoll.
@@ -27,7 +27,7 @@ bot = create_bot(TOKEN)
 
 if __name__ == "__main__":
     print("=" * 50)
-    print("Бокалик запущен: LongPoll (нажми Ctrl+C, чтобы остановить)")
+    print("Бокальчик запущен: LongPoll (нажми Ctrl+C, чтобы остановить)")
     print(help_text())
     print("=" * 50)
     bot.run_forever()
