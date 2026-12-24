@@ -69,11 +69,20 @@ COUNTRY_NAMES = {
     "LT": "Литва", "EE": "Эстония", "MD": "Молдова",
 }
 
+CIS_COUNTRIES = {"RU", "BY", "KZ", "UA", "UZ", "KG", "GE", "AM", "AZ", "MD", "TJ", "TM"}
+
 def display_place(candidate: dict) -> str:
-    """Имя кандидата + регион/страна в читаемом виде."""
-    region = candidate.get("state") or COUNTRY_NAMES.get(candidate.get("country"))
+    """Имя кандидата + регион/стата в читаемом виде; для СНГ — всё по-русски."""
+    country = candidate.get("country") or ""
+    name = candidate["name"]
+    if country in CIS_COUNTRIES:
+        # У OWM почти всегда есть русское локализованное имя
+        name = (candidate.get("local_names") or {}).get("ru", name)
+        region = COUNTRY_NAMES.get(country)
+    else:
+        region = candidate.get("state") or COUNTRY_NAMES.get(country)
     suffix = f" ({region})" if region else ""
-    return f"{candidate['name']}{suffix}"
+    return f"{name}{suffix}"
 
 
 def _rows_of(names: list[str], per_row: int = 2) -> tuple:
