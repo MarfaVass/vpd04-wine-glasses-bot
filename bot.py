@@ -115,12 +115,40 @@ def create_bot(token: str) -> Bot:
     # Диалоги в памяти: {user_id: {"flow", "step", "data"}}
     dialogs: dict[int, dict] = {}
 
+    # --- Дедупликация событий: VK иногда пере-доставляет message_new --------
+    seen_events: set[tuple[int, int]] = set()
+
+    def is_duplicate(message: Message) -> bool:
+        """True, если это событие уже обрабатывали (в пределах окна наблюдения)."""
+        key = (message.from_id, message.conversation_message_id or 0)
+        if key in seen_events:
+            print(f"[dedup] повтор события: user={key[0]} msg={key[1]}")
+            return True
+        seen_events.add(key)
+        if len(seen_events) > 5000:
+            seen_events.clear()
+        return False
+
+    def log_event(message: Message) -> None:
+        print(f"[event] user={message.from_id} msg={message.conversation_message_id} "
+              f"text={message.text[:40]!r}")
+
+    def with_dedup(func):
+        """Обёртка-декоратор: дубли события не доходят до хендлера."""
+        async def wrapper(message: Message) -> None:
+            log_event(message)
+            if is_duplicate(message):
+                return
+            await func(message)
+        return wrapper
+
     async def send(message: Message, text: str, keyboard=None) -> None:
         await message.answer(text, keyboard=keyboard if keyboard is not None else BASE_KEYBOARD)
 
     # --- Команды --------------------------------------------------------------
 
     @bot.on.message(text=[CMD_PICK, "подбор"])
+    @with_dedup
     async def start_pick(message: Message) -> None:
         prompt = "\n".join(WINE_TYPE_PROMPT_PARTS)
         dialogs[message.from_id] = {"flow": "wine", "step": 0, "data": {}}
@@ -130,6 +158,7 @@ def create_bot(token: str) -> Bot:
         )
 
     @bot.on.message(text=[CMD_QUIZ, "квиз", "тест"])
+    @with_dedup
     async def start_quiz(message: Message) -> None:
         dialogs[message.from_id] = {
             "flow": "quiz",
@@ -142,23 +171,28 @@ def create_bot(token: str) -> Bot:
         )
 
     @bot.on.message(text=[CMD_WEATHER, "погода"])
+    @with_dedup
     async def start_weather(message: Message) -> None:
         dialogs[message.from_id] = {"flow": "weather_city", "step": 0, "data": {}}
         await send(message, "О каком городе узнать погоду? По погоде подскажу вино.")
 
     @bot.on.message(text=[CMD_LIKEBEZ, "ликбез", "анатомия"])
+    @with_dedup
     async def send_anatomy(message: Message) -> None:
         await send(message, ANTATOMY_TEXT)
 
     @bot.on.message(text=[CMD_SET, "набор", "стартовый"])
+    @with_dedup
     async def send_starter(message: Message) -> None:
         await send(message, STARTER_SET_TEXT)
 
     @bot.on.message(text=START_TEXTS)
+    @with_dedup
     async def send_welcome(message: Message) -> None:
         await message.answer(welcome_text(), keyboard=BASE_KEYBOARD)
 
     @bot.on.message(text=[CMD_CANCEL, "отмена", "стоп", "cancel"])
+    @with_dedup
     async def cancel_dialog(message: Message) -> None:
         dialogs.pop(message.from_id, None)
         await send(message, "Ок, отменил. Что дальше?")
@@ -166,6 +200,7 @@ def create_bot(token: str) -> Bot:
     # --- Любой другой текст = ответ на текущий шаг диалога --------------------
 
     @bot.on.message()
+    @with_dedup
     async def dialog_step(message: Message) -> None:
         dialog = dialogs.get(message.from_id)
 
