@@ -35,18 +35,21 @@ CMD_CANCEL = "❌ Отмена"
 DZEN_CHANNEL = "https://dzen.ru/razborexpert"
 VK_COMMUNITY = "https://vk.ru/razborexpert"
 
-START_TEXTS = ["старт", "начать", "помощь", "help", CMD_HELP]
+START_TEXTS = ["старт", "начать"]
+HELP_TEXTS = ["помощь", "help", CMD_HELP, "ссылки", "канал"]
 
+# Inline-клавиатуры: кнопки крепятся прямо к сообщению и видны всегда,
+# без свёрнутой панели "справа у поля ввода"
 BASE_KEYBOARD = (
-    Keyboard(inline=False)
+    Keyboard(inline=True)
     .add(Text(CMD_PICK))
     .add(Text(CMD_QUIZ))
     .row()
     .add(Text(CMD_WEATHER))
     .add(Text(CMD_LIKEBEZ))
+    .row()
     .add(Text(CMD_SET))
     .row()
-    .add(Text(CMD_CANCEL))
     .add(Text(CMD_HELP))
 )
 
@@ -61,7 +64,7 @@ def _rows_of(names: list[str], per_row: int = 2) -> tuple:
 
 def wine_keyboard() -> Keyboard:
     """Клавиатура выбора типа вина: по 2 кнопки в ряд + отмена."""
-    kb = Keyboard(inline=False)
+    kb = Keyboard(inline=True)
     for row_index, row in enumerate(_rows_of(WINE_NAMES)):
         if row_index:
             kb.row()
@@ -71,8 +74,9 @@ def wine_keyboard() -> Keyboard:
     return kb
 
 
+# Inline-лимит: до 10 кнопок и 3 строк - квиз укладывается ровно
 QUIZ_KEYBOARD = (
-    Keyboard(inline=False)
+    Keyboard(inline=True)
     .add(Text("1"))
     .add(Text("2"))
     .add(Text("3"))
@@ -82,7 +86,7 @@ QUIZ_KEYBOARD = (
 
 OCCASIONS = ("дома", "в подарок", "пикник")
 OCCASION_KEYBOARD = (
-    Keyboard(inline=False)
+    Keyboard(inline=True)
     .add(Text(OCCASIONS[0]))
     .add(Text(OCCASIONS[1]))
     .add(Text(OCCASIONS[2]))
@@ -92,11 +96,12 @@ OCCASION_KEYBOARD = (
 
 
 def welcome_text() -> str:
-    """Приветствие при старте: что за бот и зачем, а меню - кнопки ниже."""
+    """Приветствие при старте: что за бот и зачем; кнопки - в этом же сообщении."""
     return (
         "👋 Я «Бокальчик» — бот сообщества «РазборExpert».\n\n"
         "Выберу бокал под твоё любимое вино, подскажу, что налить по погоде,\n"
-        "и устрою маленький экзамен на знатока. Всё кнопками ниже 👇"
+        "Выберу бокал под твоё любимое вино, подскажу, что налить по погоде,\n"
+        "и устрою маленький экзамен на знатока. Кнопки — прямо в этом сообщении 👆"
     )
 
 
@@ -190,6 +195,11 @@ def create_bot(token: str) -> Bot:
     @with_dedup
     async def send_welcome(message: Message) -> None:
         await message.answer(welcome_text(), keyboard=BASE_KEYBOARD)
+
+    @bot.on.message(text=HELP_TEXTS)
+    @with_dedup
+    async def send_help_links(message: Message) -> None:
+        await message.answer(help_text(), keyboard=BASE_KEYBOARD)
 
     @bot.on.message(text=[CMD_CANCEL, "отмена", "стоп", "cancel"])
     @with_dedup
