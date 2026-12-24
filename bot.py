@@ -71,14 +71,76 @@ COUNTRY_NAMES = {
 
 CIS_COUNTRIES = {"RU", "BY", "KZ", "UA", "UZ", "KG", "GE", "AM", "AZ", "MD", "TJ", "TM"}
 
+# Популярные субъекты и регионы OSM в английском виде -> по-русски
+STATES_RU = {
+    "bashkortostan": "Башкортостан",
+    "tatarstan": "Татарстан",
+    "chuvashia": "Чувашия",
+    "udmurtia": "Удмуртия",
+    "mordovia": "Мордовия",
+    "mari el": "Марий Эл",
+    "perm krai": "Пермский край",
+    "krasnoyarsk krai": "Красноярский край",
+    "krasnodar krai": "Краснодарский край",
+    "stavropol krai": "Ставропольский край",
+    "kamchatka krai": "Камчатский край",
+    "zabaykalsky krai": "Забайкальский край",
+    "tyumen oblast": "Тюменская область",
+    "sverdlovsk oblast": "Свердловская область",
+    "chelyabinsk oblast": "Челябинская область",
+    "novosibirsk oblast": "Новосибирская область",
+    "omsk oblast": "Омская область",
+    "kurgan oblast": "Курганская область",
+    "orenburg oblast": "Оренбургская область",
+    "samara oblast": "Самарская область",
+    "saratov oblast": "Саратовская область",
+    "ulyanovsk oblast": "Ульяновская область",
+    "volgograd oblast": "Волгоградская область",
+    "rostov oblast": "Ростовская область",
+    "moscow oblast": "Московская область",
+    "leningrad oblast": "Ленинградская область",
+    "smolensk oblast": "Смоленская область",
+    "volgograd oblast": "Волгоградская область",
+    "penza oblast": "Пензенская область",
+    "tambov oblast": "Тамбовская область",
+    "lipetsk oblast": "Липецкая область",
+    "voronezh oblast": "Воронежская область",
+    "kursk oblast": "Курская область",
+    "belgorod oblast": "Белгородская область",
+    "kaluga oblast": "Калужская область",
+    "vladimir oblast": "Владимирская область",
+    "ivanovo oblast": "Ивановская область",
+    "yaroslavl oblast": "Ярославская область",
+    "kostroma oblast": "Костромская область",
+    "kirov oblast": "Кировская область",
+    "nizhny novgorod oblast": "Нижегородская область",
+    "arkhangelsk oblast": "Архангельская область",
+    "vologda oblast": "Вологодская область",
+    "pskov oblast": "Псковская область",
+    "novgorod oblast": "Новгородская область",
+    "tver oblast": "Тверская область",
+    "bryansk oblast": "Брянская область",
+    "oryol oblast": "Орловская область",
+    "tomsk oblast": "Томская область",
+    "irkutsk oblast": "Иркутская область",
+    "altai krai": "Алтайский край",
+    "north kazakhstan region": "Северо-Казахстанская область",
+    "almaty region": "Алматинская область",
+    "shymkent city": "Шымкент",
+    "amur oblast": "Амурская область",
+    "saratov region": "Саратовская область",
+}
+
 def display_place(candidate: dict) -> str:
-    """Имя кандидата + регион/стата в читаемом виде; для СНГ — всё по-русски."""
+    """Имя кандидата + регион/страна в читаемом виде; для СНГ — всё по-русски."""
     country = candidate.get("country") or ""
+    state = (candidate.get("state") or "").strip().lower()
     name = candidate["name"]
     if country in CIS_COUNTRIES:
         # У OWM почти всегда есть русское локализованное имя
         name = (candidate.get("local_names") or {}).get("ru", name)
-        region = COUNTRY_NAMES.get(country)
+        # Одинаковые тёзки внутри одной страны различаем регионом
+        region = STATES_RU.get(state) or COUNTRY_NAMES.get(country)
     else:
         region = candidate.get("state") or COUNTRY_NAMES.get(country)
     suffix = f" ({region})" if region else ""
