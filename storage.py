@@ -4,9 +4,13 @@
 Простая надстройка: таблица picks, добавление, чтение последних.
 """
 
+import os
 import sqlite3
 
-DB_FILE = "wine_picks.db"
+# Абсолютный путь: база живёт в папке проекта, независимо от текущего каталога
+DB_FILE = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "wine_picks.db"
+)
 
 
 def _create_table(connection) -> None:

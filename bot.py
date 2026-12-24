@@ -51,6 +51,43 @@ WINE_NAMES = list(WINE_TYPES)
 WINE_TYPE_PROMPT_PARTS = [" · ".join(WINE_NAMES[i : i + 2]) for i in range(0, len(WINE_NAMES), 2)]
 
 
+def _rows_of(names: list[str], per_row: int = 2) -> tuple:
+    """Группирует список названий в кортежи-строки для клавиатуры."""
+    return tuple(names[i : i + per_row] for i in range(0, len(names), per_row))
+
+
+def wine_keyboard() -> Keyboard:
+    """Клавиатура выбора типа вина: по 2 кнопки в ряд + отмена."""
+    kb = Keyboard(inline=False)
+    for row_index, row in enumerate(_rows_of(WINE_NAMES)):
+        if row_index:
+            kb.row()
+        for name in row:
+            kb.add(Text(name))
+    kb.row().add(Text(CMD_CANCEL))
+    return kb
+
+
+QUIZ_KEYBOARD = (
+    Keyboard(inline=False)
+    .add(Text("1"))
+    .add(Text("2"))
+    .add(Text("3"))
+    .row()
+    .add(Text(CMD_CANCEL))
+)
+
+OCCASIONS = ("дома", "в подарок", "пикник")
+OCCASION_KEYBOARD = (
+    Keyboard(inline=False)
+    .add(Text(OCCASIONS[0]))
+    .add(Text(OCCASIONS[1]))
+    .add(Text(OCCASIONS[2]))
+    .row()
+    .add(Text(CMD_CANCEL))
+)
+
+
 def help_text() -> str:
     return (
         "👋 Я «Бокальчик» — помогаю выбрать бокал под твоё любимое вино.\n\n"
@@ -78,9 +115,9 @@ def create_bot(token: str) -> Bot:
     async def start_pick(message: Message) -> None:
         prompt = "\n".join(WINE_TYPE_PROMPT_PARTS)
         dialogs[message.from_id] = {"flow": "wine", "step": 0, "data": {}}
-        await send(
-            message,
-            f"Какое вино пьёшь чаще всего?\n{prompt}\n\n«{CMD_CANCEL}» — в любой момент",
+        await message.answer(
+            f"Какое вино пьёшь чаще всего? Жми кнопку.\n{prompt}",
+            keyboard=wine_keyboard(),
         )
 
     @bot.on.message(text=[CMD_QUIZ, "квиз", "тест"])
@@ -90,12 +127,15 @@ def create_bot(token: str) -> Bot:
             "step": 0,
             "data": {"points": 0, "correct": []},
         }
-        await send(message, f"{quiz_hint()}\n\n1. {QUIZ_QUESTIONS[0][0]}")
+        await message.answer(
+            f"{quiz_hint()}\n\n1. {QUIZ_QUESTIONS[0][0]}",
+            keyboard=QUIZ_KEYBOARD,
+        )
 
     @bot.on.message(text=[CMD_WEATHER, "погода"])
     async def start_weather(message: Message) -> None:
         dialogs[message.from_id] = {"flow": "weather_city", "step": 0, "data": {}}
-        await send(message, "О каком городе узнать погоду? Скажи — подбору вино.")
+        await send(message, "О каком городе узнать погоду? По погоде подскажу вино.")
 
     @bot.on.message(text=[CMD_LIKEBEZ, "ликбез", "анатомия"])
     async def send_anatomy(message: Message) -> None:
@@ -138,11 +178,14 @@ def create_bot(token: str) -> Bot:
             wine_name = find_wine_type(message.text)
             if wine_name is None:
                 prompt = "\n".join(WINE_TYPE_PROMPT_PARTS)
-                await send(message, f"Не узнал это вино. Попробуй точнее:\n{prompt}")
+                await message.answer(
+                    f"Не узнал это вино. Выбери кнопку:\n{prompt}",
+                    keyboard=wine_keyboard(),
+                )
                 return
             dialog["data"]["wine"] = wine_name
             dialog["step"] = 1
-            await send(message, "А повод? (дома / в подарок / пикник)")
+            await message.answer("А повод?", keyboard=OCCASION_KEYBOARD)
             return
 
         occasion = message.text.strip().lower()
@@ -160,7 +203,7 @@ def create_bot(token: str) -> Bot:
     async def handle_quiz_step(message: Message, dialog: dict) -> None:
         answer = message.text.strip()
         if answer not in ("1", "2", "3"):
-            await send(message, quiz_hint())
+            await message.answer(quiz_hint(), keyboard=QUIZ_KEYBOARD)
             return
 
         step = dialog["step"]
@@ -172,7 +215,7 @@ def create_bot(token: str) -> Bot:
         if step + 1 < len(QUIZ_QUESTIONS):
             dialog["step"] = step + 1
             prompt = QUIZ_QUESTIONS[dialog["step"]][0]
-            await send(message, f"{dialog['step'] + 1}. {prompt}")
+            await message.answer(f"{dialog['step'] + 1}. {prompt}", keyboard=QUIZ_KEYBOARD)
             return
 
         dialogs.pop(message.from_id, None)
@@ -183,9 +226,9 @@ def create_bot(token: str) -> Bot:
     async def handle_weather(message: Message, dialog: dict) -> None:
         dialogs.pop(message.from_id, None)
         city = message.text.strip()
-        await send(message, f"Смотрю погоду в {city}...")
+        await send(message, f"Минуточку, проверяю погоду в {city}...")
         snapshot = weather_api.weather_snapshot(city)
-        if isinstance(snapshot, str):  # текст ошибки
+        if isinstance(snapshot, str):  # вежливый текст ошибки от модуля
             await message.answer(snapshot)
             return
         await message.answer(wine_for_weather(*snapshot))

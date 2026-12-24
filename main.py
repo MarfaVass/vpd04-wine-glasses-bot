@@ -1,16 +1,23 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """Точка входа бота «Бокальчик»: python main.py.
 
-Токен берётся из .env (VK_BOT_TOKEN); без токена запуск прекращается
-с понятной подсказкой. После старта бот ждёт сообщения через LongPoll.
+Токен из .env; служебные файлы vkbottle (.vkbottle) пишутся в локальную
+папку вне OneDrive, иначе синхронизация блокирует запись состояния polling.
 """
 
 import os
 import sys
 
-from dotenv import load_dotenv
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+RUN_DIR = os.path.join(
+    os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Bokalchik"
+)
+os.makedirs(RUN_DIR, exist_ok=True)
+os.chdir(RUN_DIR)  # сюда vkbottle сложит .vkbottle/state - без блокировок OneDrive
 
-load_dotenv()
+from dotenv import load_dotenv  # noqa: E402
+
+load_dotenv(os.path.join(BASE_DIR, ".env"))
 TOKEN = os.getenv("VK_BOT_TOKEN")
 
 if not TOKEN:
