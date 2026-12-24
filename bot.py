@@ -48,7 +48,7 @@ BASE_KEYBOARD = (
     .row()
     .add(Text(CMD_CANCEL))
     .add(Text(CMD_HELP))
-    .add(OpenLink(DZEN_BUTTON, {"link": DZEN_CHANNEL}))
+    .add(OpenLink(DZEN_CHANNEL, DZEN_BUTTON))
 )
 
 WINE_NAMES = list(WINE_TYPES)
