@@ -58,6 +58,23 @@ BASE_KEYBOARD = (
 WINE_NAMES = list(WINE_TYPES)
 WINE_TYPE_PROMPT_PARTS = [" · ".join(WINE_NAMES[i : i + 2]) for i in range(0, len(WINE_NAMES), 2)]
 
+# Коды стран для читаемых вариантов городов (ISO alpha-2 -> по-русски)
+COUNTRY_NAMES = {
+    "RU": "Россия", "BY": "Беларусь", "KZ": "Казахстан", "UA": "Украина",
+    "ET": "Эфиопия", "GB": "Великобритания", "US": "США", "CA": "Канада",
+    "DE": "Германия", "FR": "Франция", "IT": "Италия", "ES": "Испания",
+    "CN": "Китай", "JP": "Япония", "TR": "Турция", "AZ": "Азербайджан",
+    "UZ": "Узбекистан", "KG": "Кыргызстан", "GE": "Грузия", "AM": "Армения",
+    "PL": "Польша", "FI": "Финляндия", "SE": "Швеция", "LV": "Латвия",
+    "LT": "Литва", "EE": "Эстония", "MD": "Молдова",
+}
+
+def display_place(candidate: dict) -> str:
+    """Имя кандидата + регион/страна в читаемом виде."""
+    region = candidate.get("state") or COUNTRY_NAMES.get(candidate.get("country"))
+    suffix = f" ({region})" if region else ""
+    return f"{candidate['name']}{suffix}"
+
 
 def _rows_of(names: list[str], per_row: int = 2) -> tuple:
     """Группирует список названий в кортежи-строки для клавиатуры."""
@@ -241,6 +258,8 @@ def create_bot(token: str) -> Bot:
             await handle_quiz_step(message, dialog)
         elif dialog["flow"] == "weather_city":
             await handle_weather(message, dialog)
+        elif dialog["flow"] == "weather_pick":
+            await handle_weather_pick(message, dialog)
 
     # --- Пошаговые диалоги ------------------------------------------------------
 
@@ -295,13 +314,51 @@ def create_bot(token: str) -> Bot:
         await send(message, f"Верно отвечены: {right}\n\n{verdict}")
 
     async def handle_weather(message: Message, dialog: dict) -> None:
-        dialogs.pop(message.from_id, None)
         city = message.text.strip()
         await send(message, f"Минуточку, проверяю погоду для «{city}»...")
         snapshot = weather_api.weather_snapshot(city)
+
+        if isinstance(snapshot, tuple) and snapshot[0] == "CHOOSE":
+            candidates = snapshot[1]
+            dialogs[message.from_id] = {
+                "flow": "weather_pick",
+                "step": 0,
+                "data": {"options": candidates, "city": city},
+            }
+            variants = "\n".join(
+                f"{index}. {display_place(candidate)}"
+                for index, candidate in enumerate(candidates, start=1)
+            )
+            await send(
+                message,
+                f"Я нашёл там и там — уточни, какой «{city}» нужен:\n{variants}",
+            )
+            return
+
         if isinstance(snapshot, str):  # вежливый текст ошибки от модуля
+            dialogs.pop(message.from_id, None)
             await message.answer(snapshot)
             return
+
+        dialogs.pop(message.from_id, None)
         await message.answer(wine_for_weather(*snapshot))
+
+    async def handle_weather_pick(message: Message, dialog: dict) -> None:
+        choice = message.text.strip()
+        if not choice.isdigit() or not 1 <= int(choice) <= len(dialog["data"]["options"]):
+            await send(message, "Напиши цифру варианта (1, 2, 3...) или ❌ Отмена")
+            return
+
+        candidate = dialog["data"]["options"][int(choice) - 1]
+        city = dialog["data"]["city"]
+        dialogs.pop(message.from_id, None)
+        await send(message, f"Минуточку, проверяю погоду для «{city}»...")
+        weather = weather_api.get_weather_by_coordinates(candidate["lat"], candidate["lon"])
+        if isinstance(weather, str):
+            await message.answer(weather)
+            return
+        await message.answer(wine_for_weather(weather["main"]["temp"],
+                                              weather["weather"][0]["description"],
+                                              city))
 
     return bot
