@@ -5,6 +5,8 @@
 подбор бокала, квиз, погодная рекомендация.
 """
 
+import json
+
 from vkbottle import Keyboard, Text
 from vkbottle.bot import Bot, Message
 
@@ -35,7 +37,7 @@ CMD_CANCEL = "❌ Отмена"
 DZEN_CHANNEL = "https://dzen.ru/razborexpert"
 VK_COMMUNITY = "https://vk.ru/razborexpert"
 
-START_TEXTS = ["старт", "начать"]
+START_TEXTS = ["старт", "начать", "Начать"]
 HELP_TEXTS = ["помощь", "help", CMD_HELP, "ссылки", "канал"]
 
 # Inline-клавиатуры: кнопки крепятся прямо к сообщению и видны всегда,
@@ -212,8 +214,15 @@ def create_bot(token: str) -> Bot:
     @bot.on.message()
     @with_dedup
     async def dialog_step(message: Message) -> None:
-        # Кнопка «Начать» (бар под диалогом) шлёт payload, а не текст
-        if (message.payload or {}).get("command") == "start":
+        # Кнопка «Начать» (бар под диалогом) шлёт payload {"command":"start"}
+        # и текст «Начать»; payload приходит JSON-строкой - парсим
+        payload = message.payload
+        if isinstance(payload, str):
+            try:
+                payload = json.loads(payload)
+            except json.JSONDecodeError:
+                payload = None
+        if isinstance(payload, dict) and payload.get("command") == "start":
             await message.answer(welcome_text(), keyboard=BASE_KEYBOARD)
             return
 
