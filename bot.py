@@ -147,6 +147,57 @@ def display_place(candidate: dict) -> str:
     return f"{name}{suffix}"
 
 
+def _split_rows(names: list[str], per_row: int) -> list[list[str]]:
+    """Разбивает имена на строки для inline-клавиатуры."""
+    return [names[i : i + per_row] for i in range(0, len(names), per_row)]
+
+
+def wine_keyboard() -> Keyboard:
+    """Inline-выбор вина: 3 кнопки в ряд, отмена в последнем ряду."""
+    rows = _split_rows(WINE_NAMES, 3)
+    if len(rows[-1]) < 3:
+        rows[-1].append(CMD_CANCEL)
+    else:
+        rows.append([CMD_CANCEL])
+    kb = Keyboard(inline=True)
+    for index, row in enumerate(rows):
+        if index:
+            kb.row()
+        for label in row:
+            kb.add(Text(label))
+    return kb
+
+
+def numbers_keyboard(count: int) -> Keyboard:
+    """Inline-выбор цифрой (варианты городов) + отмена."""
+    rows = _split_rows([str(number) for number in range(1, count + 1)], 3)
+    if len(rows[-1]) < 3:
+        rows[-1].append(CMD_CANCEL)
+    else:
+        rows.append([CMD_CANCEL])
+    kb = Keyboard(inline=True)
+    for index, row in enumerate(rows):
+        if index:
+            kb.row()
+        for label in row:
+            kb.add(Text(label))
+    return kb
+
+
+OCCASION_OPTIONS = ("дома", "в подарок", "пикник")
+
+def occasion_keyboard() -> Keyboard:
+    """Inline-выбор повода + отмена."""
+    return (
+        Keyboard(inline=True)
+        .add(Text(OCCASION_OPTIONS[0]))
+        .add(Text(OCCASION_OPTIONS[1]))
+        .add(Text(OCCASION_OPTIONS[2]))
+        .row()
+        .add(Text(CMD_CANCEL))
+    )
+
+
 def welcome_text() -> str:
     """Приветствие при старте: что за бот и зачем; кнопки закреплены внизу чата."""
     return (
@@ -209,7 +260,8 @@ def create_bot(token: str) -> Bot:
         prompt = "\n".join(WINE_TYPE_PROMPT_PARTS)
         dialogs[message.from_id] = {"flow": "wine", "step": 0, "data": {}}
         await message.answer(
-            f"Какое вино пьёшь чаще всего?\n{prompt}"
+            f"Какое вино пьёшь чаще всего? Выбирай кнопку:\n{prompt}",
+            keyboard=wine_keyboard(),
         )
 
     @bot.on.message(text=[CMD_QUIZ, "квиз", "тест"])
@@ -221,7 +273,8 @@ def create_bot(token: str) -> Bot:
             "data": {"points": 0, "correct": []},
         }
         await message.answer(
-            f"{quiz_hint()}\n\n1. {QUIZ_QUESTIONS[0][0]}"
+            f"{quiz_hint()}\n\n1. {QUIZ_QUESTIONS[0][0]}",
+            keyboard=numbers_keyboard(3),
         )
 
     @bot.on.message(text=[CMD_WEATHER, "погода"])
@@ -297,11 +350,14 @@ def create_bot(token: str) -> Bot:
             wine_name = find_wine_type(message.text)
             if wine_name is None:
                 prompt = "\n".join(WINE_TYPE_PROMPT_PARTS)
-                await message.answer(f"Не узнал это вино. Попробуй точнее:\n{prompt}")
+                await message.answer(
+                    f"Не узнал это вино. Выбери кнопку:\n{prompt}",
+                    keyboard=wine_keyboard(),
+                )
                 return
             dialog["data"]["wine"] = wine_name
             dialog["step"] = 1
-            await message.answer("А повод? (дома / в подарок / пикник)")
+            await message.answer("А повод?", keyboard=occasion_keyboard())
             return
 
         occasion = message.text.strip().lower()
@@ -319,7 +375,7 @@ def create_bot(token: str) -> Bot:
     async def handle_quiz_step(message: Message, dialog: dict) -> None:
         answer = message.text.strip()
         if answer not in ("1", "2", "3"):
-            await message.answer(quiz_hint())
+            await message.answer(quiz_hint(), keyboard=numbers_keyboard(3))
             return
 
         step = dialog["step"]
@@ -331,7 +387,7 @@ def create_bot(token: str) -> Bot:
         if step + 1 < len(QUIZ_QUESTIONS):
             dialog["step"] = step + 1
             prompt = QUIZ_QUESTIONS[dialog["step"]][0]
-            await message.answer(f"{dialog['step'] + 1}. {prompt}")
+            await message.answer(f"{dialog['step'] + 1}. {prompt}", keyboard=numbers_keyboard(3))
             return
 
         dialogs.pop(message.from_id, None)
@@ -355,9 +411,9 @@ def create_bot(token: str) -> Bot:
                 f"{index}. {display_place(candidate)}"
                 for index, candidate in enumerate(candidates, start=1)
             )
-            await send(
-                message,
+            await message.answer(
                 f"Я нашёл там и там — уточни, какой «{city}» нужен:\n{variants}",
+                keyboard=numbers_keyboard(len(candidates)),
             )
             return
 
