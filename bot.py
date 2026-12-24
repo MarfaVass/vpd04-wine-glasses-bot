@@ -40,10 +40,10 @@ VK_COMMUNITY = "https://vk.ru/razborexpert"
 START_TEXTS = ["старт", "начать", "Начать"]
 HELP_TEXTS = ["помощь", "help", CMD_HELP, "ссылки", "канал"]
 
-# Inline-клавиатуры: кнопки крепятся прямо к сообщению и видны всегда,
-# без свёрнутой панели "справа у поля ввода"
+# Обычная клавиатура: цепляется ОДИН раз к welcome и живёт в баре чата,
+# а сообщения в диалогах идут чистым текстом
 BASE_KEYBOARD = (
-    Keyboard(inline=True)
+    Keyboard(inline=False)
     .add(Text(CMD_PICK))
     .add(Text(CMD_QUIZ))
     .row()
@@ -147,51 +147,12 @@ def display_place(candidate: dict) -> str:
     return f"{name}{suffix}"
 
 
-def _rows_of(names: list[str], per_row: int = 2) -> tuple:
-    """Группирует список названий в кортежи-строки для клавиатуры."""
-    return tuple(names[i : i + per_row] for i in range(0, len(names), per_row))
-
-
-def wine_keyboard() -> Keyboard:
-    """Клавиатура выбора типа вина: по 2 кнопки в ряд + отмена."""
-    kb = Keyboard(inline=True)
-    for row_index, row in enumerate(_rows_of(WINE_NAMES)):
-        if row_index:
-            kb.row()
-        for name in row:
-            kb.add(Text(name))
-    kb.row().add(Text(CMD_CANCEL))
-    return kb
-
-
-# Inline-лимит: до 10 кнопок и 3 строк - квиз укладывается ровно
-QUIZ_KEYBOARD = (
-    Keyboard(inline=True)
-    .add(Text("1"))
-    .add(Text("2"))
-    .add(Text("3"))
-    .row()
-    .add(Text(CMD_CANCEL))
-)
-
-OCCASIONS = ("дома", "в подарок", "пикник")
-OCCASION_KEYBOARD = (
-    Keyboard(inline=True)
-    .add(Text(OCCASIONS[0]))
-    .add(Text(OCCASIONS[1]))
-    .add(Text(OCCASIONS[2]))
-    .row()
-    .add(Text(CMD_CANCEL))
-)
-
-
 def welcome_text() -> str:
-    """Приветствие при старте: что за бот и зачем; кнопки - в этом же сообщении."""
+    """Приветствие при старте: что за бот и зачем; кнопки закреплены внизу чата."""
     return (
         "👋 Я «Бокальчик» — бот сообщества «РазборExpert».\n\n"
-        "Выберу бокал под твоё любимое вино, подскажу, что налить по погоде,\n"
-        "Выберу бокал под твоё любимое вино, подскажу, что налить по погоде,\n"
-        "и устрою маленький экзамен на знатока. Кнопки — прямо в этом сообщении 👆"
+        "Выберу бокал под твоё любимое вино, подскажу, что налить по погоде "
+        "и устрою маленький экзамен на знатока. Кнопки закреплены внизу чата 👆"
     )
 
 
@@ -237,8 +198,8 @@ def create_bot(token: str) -> Bot:
             await func(message)
         return wrapper
 
-    async def send(message: Message, text: str, keyboard=None) -> None:
-        await message.answer(text, keyboard=keyboard if keyboard is not None else BASE_KEYBOARD)
+    async def send(message: Message, text: str) -> None:
+        await message.answer(text)
 
     # --- Команды --------------------------------------------------------------
 
@@ -248,8 +209,7 @@ def create_bot(token: str) -> Bot:
         prompt = "\n".join(WINE_TYPE_PROMPT_PARTS)
         dialogs[message.from_id] = {"flow": "wine", "step": 0, "data": {}}
         await message.answer(
-            f"Какое вино пьёшь чаще всего? Жми кнопку.\n{prompt}",
-            keyboard=wine_keyboard(),
+            f"Какое вино пьёшь чаще всего?\n{prompt}"
         )
 
     @bot.on.message(text=[CMD_QUIZ, "квиз", "тест"])
@@ -261,8 +221,7 @@ def create_bot(token: str) -> Bot:
             "data": {"points": 0, "correct": []},
         }
         await message.answer(
-            f"{quiz_hint()}\n\n1. {QUIZ_QUESTIONS[0][0]}",
-            keyboard=QUIZ_KEYBOARD,
+            f"{quiz_hint()}\n\n1. {QUIZ_QUESTIONS[0][0]}"
         )
 
     @bot.on.message(text=[CMD_WEATHER, "погода"])
@@ -318,8 +277,7 @@ def create_bot(token: str) -> Bot:
 
         if dialog is None:
             await message.answer(
-                "Не понял команду. Все мои команды — на кнопках ниже 👇",
-                keyboard=BASE_KEYBOARD,
+                "Не понял команду. Все мои команды — на кнопках внизу чата 👆"
             )
             return
 
@@ -339,14 +297,11 @@ def create_bot(token: str) -> Bot:
             wine_name = find_wine_type(message.text)
             if wine_name is None:
                 prompt = "\n".join(WINE_TYPE_PROMPT_PARTS)
-                await message.answer(
-                    f"Не узнал это вино. Выбери кнопку:\n{prompt}",
-                    keyboard=wine_keyboard(),
-                )
+                await message.answer(f"Не узнал это вино. Попробуй точнее:\n{prompt}")
                 return
             dialog["data"]["wine"] = wine_name
             dialog["step"] = 1
-            await message.answer("А повод?", keyboard=OCCASION_KEYBOARD)
+            await message.answer("А повод? (дома / в подарок / пикник)")
             return
 
         occasion = message.text.strip().lower()
@@ -364,7 +319,7 @@ def create_bot(token: str) -> Bot:
     async def handle_quiz_step(message: Message, dialog: dict) -> None:
         answer = message.text.strip()
         if answer not in ("1", "2", "3"):
-            await message.answer(quiz_hint(), keyboard=QUIZ_KEYBOARD)
+            await message.answer(quiz_hint())
             return
 
         step = dialog["step"]
@@ -376,7 +331,7 @@ def create_bot(token: str) -> Bot:
         if step + 1 < len(QUIZ_QUESTIONS):
             dialog["step"] = step + 1
             prompt = QUIZ_QUESTIONS[dialog["step"]][0]
-            await message.answer(f"{dialog['step'] + 1}. {prompt}", keyboard=QUIZ_KEYBOARD)
+            await message.answer(f"{dialog['step'] + 1}. {prompt}")
             return
 
         dialogs.pop(message.from_id, None)
