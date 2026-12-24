@@ -212,6 +212,11 @@ def create_bot(token: str) -> Bot:
     @bot.on.message()
     @with_dedup
     async def dialog_step(message: Message) -> None:
+        # Кнопка «Начать» (бар под диалогом) шлёт payload, а не текст
+        if (message.payload or {}).get("command") == "start":
+            await message.answer(welcome_text(), keyboard=BASE_KEYBOARD)
+            return
+
         dialog = dialogs.get(message.from_id)
 
         if dialog is None:
