@@ -297,7 +297,7 @@ def create_bot(token: str) -> Bot:
     async def handle_weather(message: Message, dialog: dict) -> None:
         dialogs.pop(message.from_id, None)
         city = message.text.strip()
-        await send(message, f"Минуточку, проверяю погоду в {city}...")
+        await send(message, f"Минуточку, проверяю погоду для «{city}»...")
         snapshot = weather_api.weather_snapshot(city)
         if isinstance(snapshot, str):  # вежливый текст ошибки от модуля
             await message.answer(snapshot)

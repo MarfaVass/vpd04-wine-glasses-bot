@@ -81,11 +81,15 @@ def get_weather_by_coordinates(latitude: float, longitude: float):
 
 
 def weather_snapshot(city: str):
-    """Город -> (temp_c, description, name) | вежливый текст ошибки.
+    """Город -> (temp_c, description, place) | вежливый текст ошибки.
 
     Порядок: геокодинг -> погода по координатам; если город не найден
     гео-поиском — пробуем старый endpoint по названию (он подбирает
     ближайший подходящий населённый пункт).
+
+    В гео-ветке отображаем ИМЯ КОТОРОЕ ВВЁЛ ПОЛЬЗОВАТЕЛЬ: поле name
+    от OpenWeather у координат бывает странным (ближайшая погодная зона
+    вроде «Приднепровье» для Смоленска).
     """
     coordinates = get_coordinates(city)
     if coordinates is None:
@@ -107,7 +111,7 @@ def weather_snapshot(city: str):
     return (
         weather["main"]["temp"],
         weather["weather"][0]["description"],
-        weather["name"],
+        city,
     )
 
 
