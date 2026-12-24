@@ -5,7 +5,7 @@
 подбор бокала, квиз, погодная рекомендация.
 """
 
-from vkbottle import Keyboard, Text
+from vkbottle import Keyboard, OpenLink, Text
 from vkbottle.bot import Bot, Message
 
 from wine import (
@@ -32,6 +32,9 @@ CMD_SET = "🛒 Стартовый набор"
 CMD_HELP = "ℹ️ Помощь"
 CMD_CANCEL = "❌ Отмена"
 
+DZEN_CHANNEL = "https://dzen.ru/razborexpert"
+DZEN_BUTTON = "🎬 Канал в Дзене"
+
 START_TEXTS = ["старт", "начать", "помощь", "help", CMD_HELP]
 
 BASE_KEYBOARD = (
@@ -45,6 +48,7 @@ BASE_KEYBOARD = (
     .row()
     .add(Text(CMD_CANCEL))
     .add(Text(CMD_HELP))
+    .add(OpenLink(DZEN_BUTTON, {"link": DZEN_CHANNEL}))
 )
 
 WINE_NAMES = list(WINE_TYPES)
@@ -95,7 +99,9 @@ def help_text() -> str:
         f"{CMD_QUIZ} — 5 вопросов: насколько ты знаток\n"
         f"{CMD_WEATHER} — какое вино налить по погоде\n"
         f"{CMD_LIKEBEZ} — анатомия бокала без снобизма\n"
-        f"{CMD_SET} — 4 бокала на старт без переплат\n"
+        f"{CMD_SET} — 4 бокала на старт без переплат\n\n"
+        "🍷 Хочешь узнать про бокалы больше — приходи на мой канал в Дзене:\n"
+        f"{DZEN_CHANNEL}"
     )
 
 
