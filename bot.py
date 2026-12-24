@@ -5,7 +5,7 @@
 подбор бокала, квиз, погодная рекомендация.
 """
 
-from vkbottle import Keyboard, OpenLink, Text
+from vkbottle import Keyboard, Text
 from vkbottle.bot import Bot, Message
 
 from wine import (
@@ -48,7 +48,6 @@ BASE_KEYBOARD = (
     .row()
     .add(Text(CMD_CANCEL))
     .add(Text(CMD_HELP))
-    .add(OpenLink(DZEN_CHANNEL, DZEN_BUTTON))
 )
 
 WINE_NAMES = list(WINE_TYPES)
