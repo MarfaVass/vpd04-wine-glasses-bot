@@ -1,0 +1,81 @@
+# -*- coding: utf-8 -*-
+"""Клиент OpenWeather (API-модуль вынесен отдельно от логики бота — требование урока).
+
+Геокодинг город -> координаты + текущая погода. Функции возвращают тексты
+или словари; на ошибки отвечают понятными сообщениями, без exception'ов наружу.
+"""
+
+import os
+
+import requests
+from dotenv import load_dotenv
+
+load_dotenv()
+API_KEY = os.getenv("OWM_API_KEY")
+
+GEO_URL = "https://api.openweathermap.org/geo/1.0/direct"
+WEATHER_URL = "https://api.openweathermap.org/data/2.5/weather"
+
+
+def get_coordinates(city: str):
+    """Геокодинг: город -> (lat, lon) | текст ошибки."""
+    if not API_KEY:
+        return "[!] Нет ключа OWM_API_KEY в файле .env"
+    response = requests.get(
+        GEO_URL,
+        params={"q": city, "limit": 1, "lang": "ru", "appid": API_KEY},
+        timeout=10,
+    )
+    if response.status_code == 401:
+        return "[!] OpenWeather: ключ невалиден или ещё не активирован"
+    if response.status_code != 200:
+        return f"[!] OpenWeather код {response.status_code}"
+    data = response.json()
+    if not data:
+        return f"[!] Город не найден: {city}"
+    return data[0]["lat"], data[0]["lon"]
+
+
+def get_weather_by_coordinates(latitude: float, longitude: float):
+    """Текущая погода: (lat, lon) -> словарь | текст ошибки."""
+    response = requests.get(
+        WEATHER_URL,
+        params={
+            "lat": latitude,
+            "lon": longitude,
+            "appid": API_KEY,
+            "units": "metric",
+            "lang": "ru",
+        },
+        timeout=10,
+    )
+    if response.status_code != 200:
+        return f"[!] OpenWeather код {response.status_code}"
+    return response.json()
+
+
+def weather_snapshot(city: str):
+    """Город -> (temp_c, description, name) | текст ошибки.
+
+    Используется для рекомендаций «вино по погоде».
+    """
+    coordinates = get_coordinates(city)
+    if isinstance(coordinates, str):  # строка = текст ошибки
+        return coordinates
+    weather = get_weather_by_coordinates(*coordinates)
+    if isinstance(weather, str):
+        return weather
+    return (
+        weather["main"]["temp"],
+        weather["weather"][0]["description"],
+        weather["name"],
+    )
+
+
+def weather_text(city: str) -> str:
+    """Одна строка для бота: город -> «Погода в ..., ...°C, ...»."""
+    snapshot = weather_snapshot(city)
+    if isinstance(snapshot, str):
+        return snapshot
+    temp, description, name = snapshot
+    return f"🌤 Погода в {name}: {temp}°C, {description}"
